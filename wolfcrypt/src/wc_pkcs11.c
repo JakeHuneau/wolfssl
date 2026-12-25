@@ -2151,6 +2151,7 @@ static int Pkcs11CreateMlKemPrivateKey(CK_OBJECT_HANDLE* privateKey,
     int                          ret = 0;
     CK_RV                        rv;
     CK_ULONG                     privateKeyLen = 0;
+    CK_ULONG                     publicKeyLen = 0;
     CK_ML_KEM_PARAMETER_SET_TYPE param_set = 0;
     unsigned char*               privateData = NULL;
     CK_ATTRIBUTE                 keyTemplate[] = {
@@ -2195,14 +2196,17 @@ static int Pkcs11CreateMlKemPrivateKey(CK_OBJECT_HANDLE* privateKey,
             case WC_ML_KEM_512:
                 param_set = CKP_ML_KEM_512;
                 privateKeyLen = WC_ML_KEM_512_PRIVATE_KEY_SIZE;
+                publicKeyLen = WC_ML_KEM_512_PUBLIC_KEY_SIZE;
                 break;
             case WC_ML_KEM_768:
                 param_set = CKP_ML_KEM_768;
                 privateKeyLen = WC_ML_KEM_768_PRIVATE_KEY_SIZE;
+                publicKeyLen = WC_ML_KEM_768_PUBLIC_KEY_SIZE;
                 break;
             case WC_ML_KEM_1024:
                 param_set = CKP_ML_KEM_1024;
                 privateKeyLen = WC_ML_KEM_1024_PRIVATE_KEY_SIZE;
+                publicKeyLen = WC_ML_KEM_1024_PUBLIC_KEY_SIZE;
                 break;
             default:
                 ret = NOT_COMPILED_IN;
@@ -2214,9 +2218,11 @@ static int Pkcs11CreateMlKemPrivateKey(CK_OBJECT_HANDLE* privateKey,
         #endif
         }
     }
+    /* PKCS#11 v3.2 gives the key size range of CKM_ML_KEM in bytes of the
+     * public key, for private keys too. */
     if ((ret == 0) &&
-        ((mechInfo->ulMinKeySize > privateKeyLen) ||
-         (mechInfo->ulMaxKeySize < privateKeyLen))) {
+        ((mechInfo->ulMinKeySize > publicKeyLen) ||
+         (mechInfo->ulMaxKeySize < publicKeyLen))) {
         ret = WC_KEY_SIZE_E;
     }
     if (ret == 0) {

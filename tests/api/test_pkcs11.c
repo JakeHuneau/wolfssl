@@ -1306,6 +1306,10 @@ static int           test_pkcs11_modulus_reads = 0;
 static int           test_pkcs11_fail_pub_create = 0;
 static int           test_pkcs11_no_ecdh = 0;
 static int           test_pkcs11_no_ecdsa = 0;
+#ifdef TEST_PKCS11_MLKEM_768
+static CK_ULONG      test_pkcs11_mlkem_min = WC_ML_KEM_512_PUBLIC_KEY_SIZE;
+static CK_ULONG      test_pkcs11_mlkem_max = WC_ML_KEM_1024_PUBLIC_KEY_SIZE;
+#endif
 static int           test_pkcs11_ecdsa_verify_only = 0;
 static int           test_pkcs11_no_hmac_type = 0;
 static CK_OBJECT_HANDLE test_pkcs11_sign_key = 0;
@@ -1649,6 +1653,13 @@ static CK_RV test_pkcs11_store_mech_info(CK_SLOT_ID slotId,
     XMEMSET(info, 0, sizeof(*info));
     info->flags = CKF_SIGN | CKF_VERIFY | CKF_DECRYPT;
     info->ulMaxKeySize = 0x10000;
+#ifdef TEST_PKCS11_MLKEM_768
+    /* PKCS#11 v3.2 gives this range in bytes of the public key. */
+    if (type == CKM_ML_KEM) {
+        info->ulMinKeySize = test_pkcs11_mlkem_min;
+        info->ulMaxKeySize = test_pkcs11_mlkem_max;
+    }
+#endif
     /* Some modules leave CKF_DERIVE out for CKM_ECDH1_DERIVE. */
     if (type == CKM_ECDH1_DERIVE)
         info->flags = 0;
@@ -3463,6 +3474,17 @@ int test_wc_Pkcs11_PqcPersistDelete(void)
     ExpectIntEQ(test_pkcs11_token_keys_protected(), 1);
     ExpectIntEQ(wc_Pkcs11DeleteKey(&token, PKCS11_KEY_TYPE_MLKEM, &kem), 0);
     ExpectIntEQ(test_pkcs11_count(CK_TRUE), 0);
+
+    /* A token that supports only a smaller or a larger parameter set. */
+    test_pkcs11_mlkem_max = WC_ML_KEM_768_PUBLIC_KEY_SIZE - 1;
+    ExpectIntEQ(wc_Pkcs11StoreKey(&token, PKCS11_KEY_TYPE_MLKEM, 0, &kem),
+        WC_NO_ERR_TRACE(WC_KEY_SIZE_E));
+    test_pkcs11_mlkem_max = WC_ML_KEM_1024_PUBLIC_KEY_SIZE;
+    test_pkcs11_mlkem_min = WC_ML_KEM_768_PUBLIC_KEY_SIZE + 1;
+    ExpectIntEQ(wc_Pkcs11StoreKey(&token, PKCS11_KEY_TYPE_MLKEM, 0, &kem),
+        WC_NO_ERR_TRACE(WC_KEY_SIZE_E));
+    test_pkcs11_mlkem_min = WC_ML_KEM_512_PUBLIC_KEY_SIZE;
+    ExpectIntEQ(test_pkcs11_count(CK_FALSE), 0);
     wc_MlKemKey_Free(&kem);
 #endif
 
